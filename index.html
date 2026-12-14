@@ -1,0 +1,1343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RED Simulation</title>
+<meta name="description" content="RED disaster-recovery simulation, sized for embedding in Confluence">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --bg:#EEF3F5; --panel:#FFFFFF; --edge:#B3C6D0; --pipe:#DCE7EC; --pipe-flow:#86A3B2;
+  --text:#10222B; --muted:#587280;
+  --quote:#0B8FCB; --policy:#13985F; --claim:#E0452F; --pay:#C48600; --danger:#D1242F; --dead:#FBEAEA; --vault:#6A4CE0; --on-danger:#FFFFFF; --biz:#FFF4D6; --biz-edge:#E3C26A; --core:#E3EFFB; --core-edge:#8DB9E6; --ai:#FCE8F1; --ai-edge:#D6639A;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#0B1820; --panel:#12252F; --edge:#31505F; --pipe:#193040; --pipe-flow:#46707F;
+    --text:#E5EEF2; --muted:#8CA4B1;
+    --quote:#5CC8F5; --policy:#6FE0A8; --claim:#FF8070; --pay:#FFC24D; --danger:#FF4D5E; --dead:#2A1820; --vault:#B7A2FF; --on-danger:#2A0A12; --biz:#2D2713; --biz-edge:#7A6420; --core:#13283B; --core-edge:#2F6A9E; --ai:#2D1624; --ai-edge:#E56BA3;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0B1820; --panel:#12252F; --edge:#31505F; --pipe:#193040; --pipe-flow:#46707F;
+  --text:#E5EEF2; --muted:#8CA4B1;
+  --quote:#5CC8F5; --policy:#6FE0A8; --claim:#FF8070; --pay:#FFC24D; --danger:#FF4D5E; --dead:#2A1820; --vault:#B7A2FF; --on-danger:#2A0A12; --biz:#2D2713; --biz-edge:#7A6420; --core:#13283B; --core-edge:#2F6A9E; --ai:#2D1624; --ai-edge:#E56BA3;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.45}
+.wrap{max-width:1320px;margin:0 auto;padding:12px 12px 14px}
+header{display:flex;flex-wrap:wrap;gap:18px 32px;justify-content:space-between;align-items:flex-end;margin-bottom:18px}
+h1{margin:0 0 6px;font-size:clamp(23px,3.2vw,36px);font-weight:700;letter-spacing:-.025em;line-height:1.1;max-width:22ch}
+header p{margin:0;color:var(--muted);max-width:52ch;font-size:15px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:inherit;font-size:14px;font-weight:500;color:var(--text);background:var(--panel);border:1px solid var(--edge);border-radius:999px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .12s ease,border-color .12s ease}
+.btn:hover{border-color:var(--text)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.btn i{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.t-quote{--c:var(--quote)} .t-policy{--c:var(--policy)} .t-claim{--c:var(--claim)} .t-pay{--c:var(--pay)} .t-danger{--c:var(--danger)} .t-vault{--c:var(--vault)} .t-ai{--c:var(--ai-edge)}
+.speed{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:0 4px}
+input[type=range]{accent-color:var(--text);width:96px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 10px;min-height:1.2em}
+.stage{background:var(--panel);border:1px solid var(--edge);border-radius:16px;overflow-x:auto}
+svg#sys{display:block;width:100%;min-width:760px;height:auto}
+.pipe-wall{fill:none;stroke:var(--pipe);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+.pipe-flow{fill:none;stroke:var(--pipe-flow);stroke-width:1.5;stroke-dasharray:2 10;stroke-linecap:round;stroke-linejoin:round;animation:march 1.4s linear infinite}
+@keyframes march{to{stroke-dashoffset:-12}}
+.paused .pipe-flow{animation-play-state:paused}
+@media (prefers-reduced-motion: reduce){.pipe-flow{animation:none}}
+.node{fill:var(--panel);stroke:var(--edge);stroke-width:1.5}
+.cap{fill:none;stroke:var(--edge);stroke-width:1.5}
+.glow{fill:var(--c);pointer-events:none}
+.lbl{fill:var(--text);font-size:13px;font-weight:600}
+.sub{fill:var(--muted);font-size:11px}
+.col{fill:var(--muted);font-size:12px;font-weight:500}
+.ico{fill:none;stroke:var(--muted);stroke-width:1.8;stroke-linecap:round}
+.halo{fill:var(--c);opacity:.22}
+.pk{fill:var(--c)}
+.pk.hollow{fill:var(--panel);stroke:var(--c);stroke-width:2}
+.btn.danger{border-color:var(--danger);color:var(--danger);font-weight:600}
+.btn.danger:hover{background:var(--danger);color:var(--panel)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:disabled:hover{background:var(--panel);color:var(--danger)}
+.btn[hidden]{display:none}
+.status{display:inline-flex;align-items:center;gap:9px;font-size:14px;font-weight:500;margin:0 0 12px}
+.status i{width:10px;height:10px;border-radius:50%;background:var(--policy)}
+.status.warn i{background:var(--pay)}
+.status.out i{background:var(--danger)}
+.status.out span{color:var(--danger);font-weight:600}
+.stage.alert{border-color:var(--danger)}
+.dead .node{stroke:var(--danger);fill:var(--dead)}
+.dead .cap,.dead .ico{stroke:var(--danger)}
+.dead .lbl,.dead .sub{opacity:.4}
+.skull{font-size:15px;pointer-events:none}
+.blackout .pipe-flow{animation-play-state:paused;opacity:.25}
+.fx{fill:none;stroke:var(--danger);stroke-width:2.5;pointer-events:none}
+.fx.vault{stroke:var(--vault)}
+.fx.ok{stroke:var(--policy)}
+.vault .node{stroke:var(--vault);stroke-width:2.5}
+.vault-in{fill:none;stroke:var(--vault);stroke-width:1;stroke-dasharray:3 4;opacity:.6;pointer-events:none}
+.vault-ico{fill:none;stroke:var(--vault);stroke-width:2;stroke-linecap:round}
+.vault-pipe .pipe-flow{stroke:var(--vault)}
+.status.red i{background:transparent;box-shadow:inset 0 0 0 3px var(--danger)}
+.red-env .pipe-flow{stroke:var(--danger)}
+.rn{opacity:0;transform:scale(.92);transform-box:fill-box;transform-origin:center;transition:opacity .5s ease,transform .5s ease}
+.rn.in{opacity:1;transform:none}
+.rp{opacity:0;transition:opacity .8s ease}
+.rp.in{opacity:1}
+.red-env .rn .node{stroke:var(--edge)}
+.red-env .ing .node{stroke:var(--policy);stroke-width:2}
+.red-env .vault-pipe .pipe-flow{stroke:var(--vault)}
+.zone{fill:none;stroke:var(--danger);stroke-width:1.5;stroke-dasharray:8 6}
+.zlab{fill:var(--danger);font-size:12px;font-weight:600;text-anchor:end}
+.clu{fill:none;stroke:var(--edge);stroke-width:1.5;stroke-dasharray:5 4}
+.panelrs{fill:var(--dead);stroke:var(--danger);stroke-width:1.5}
+.rslab{fill:var(--danger);font-size:12px;font-weight:700;text-anchor:end}
+.cl{fill:var(--muted);font-size:11px;font-weight:500;text-anchor:start}
+.plat .node{fill:var(--pipe)}
+.ext-n{stroke-dasharray:5 4;fill:none}
+.lbl.s{font-size:10.5px}
+.lbl.m{fill:var(--muted);font-size:9.5px;font-weight:500}
+.sub.s{font-size:9px}
+.wipe{opacity:0 !important;transform:translateY(16px) scale(.88);transform-box:fill-box;transform-origin:center;transition:opacity .7s ease,transform .9s ease}
+.sweep{fill:var(--danger);opacity:0;pointer-events:none}
+.ph{fill:var(--text);font-size:12px;font-weight:700;text-anchor:start}
+.cr{fill:var(--muted);font-size:10.5px;text-anchor:end}
+.panellib{fill:var(--pipe);stroke:var(--edge);stroke-width:1.5}
+.hl{fill:none;stroke:var(--danger);stroke-width:1.5;stroke-dasharray:6 4}
+.panelbo{fill:var(--biz);stroke:var(--biz-edge);stroke-width:1.5}
+.panelcore{fill:var(--core);stroke:var(--core-edge);stroke-width:1.5}
+.panelai{fill:var(--ai);stroke:var(--ai-edge);stroke-width:1.5}
+.chip{fill:var(--ai);stroke:var(--ai-edge);stroke-width:1}
+.chip2{fill:var(--core);stroke:var(--core-edge);stroke-width:1}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:9px 14px;margin:0 0 12px;font-size:13px;font-weight:500}
+.key[hidden]{display:none}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.anno{fill:var(--panel);stroke:var(--edge);stroke-width:1}
+.annotxt{fill:var(--muted);font-size:9.5px;font-weight:600;text-anchor:middle}
+.static-view .pipe-flow{animation:none}
+.static-view .lnk{cursor:pointer}
+.static-view .lnk:hover > .node,.static-view .lnk:hover.panelrs,.static-view .lnk:hover.panelbo{stroke:var(--text)}
+.chiptxt{fill:var(--text);font-size:9px;font-weight:700;text-anchor:middle}
+.note{fill:var(--muted);font-size:11px;font-style:italic}
+.bunker-idle .vault-pipe .pipe-flow{animation:none;opacity:.2}
+.btn.go{border-color:var(--policy);color:var(--policy);font-weight:600}
+.btn.go:hover{background:var(--policy);color:var(--panel)}
+.replaying .rn.in:not(.rfocus){opacity:.2}
+.replaying .rp.in:not(.rfocus){opacity:.15}
+.replaying #bk2{opacity:.25 !important}
+.replaying .rfocus .pipe-flow{stroke-width:2.5}
+.pbar{fill:var(--pipe)}
+.pfill{fill:var(--policy)}
+.red-env .rn.restored .node{stroke:var(--policy);stroke-width:2.5;stroke-dasharray:none;fill:var(--panel)}
+.hero{opacity:0;transition:opacity .6s ease}
+.hero.show{opacity:1}
+#bk2{transition:opacity .7s ease,transform 1.4s cubic-bezier(.55,0,.2,1);transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion: reduce){.rn,.rp,.wipe,#bk2,.hero{transition:none}}
+.red-env .vault .node{stroke:var(--vault)}
+.redpill{fill:var(--danger)}
+.redtxt{fill:var(--on-danger);font-size:12px;font-weight:700;text-anchor:middle}
+.scrim{fill:var(--panel);opacity:.62}
+.focard{fill:var(--panel);stroke:var(--edge);stroke-width:1.5}
+.fo-title{fill:var(--text);font-size:26px;font-weight:700;text-anchor:middle}
+.fo-sub{fill:var(--muted);font-size:14px;text-anchor:middle}
+.fobtn{cursor:pointer;outline:none}
+.fobtn .btnbg{fill:var(--danger);stroke:transparent;stroke-width:4}
+.fobtn:hover .btnbg{filter:brightness(1.12)}
+.fobtn:focus-visible .btnbg{stroke:var(--text)}
+.fo-btn-text{fill:var(--on-danger);font-size:17px;font-weight:700;text-anchor:middle;pointer-events:none}
+.fo.show{animation:foin .6s ease both}
+@keyframes foin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.fo.show{animation:none}}
+.foot{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+@media (max-width:820px){.foot{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:12px 16px}
+.card h2{margin:0 0 10px;font-size:15px;font-weight:600}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+.lg{display:flex;align-items:baseline;gap:8px;font-size:14px}
+.lg i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none;transform:translateY(1px)}
+.lg span{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+.stats{display:flex;gap:26px;margin-top:14px;padding-top:12px;border-top:1px solid var(--pipe)}
+.stat b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+#feed{list-style:none;margin:0;padding:0;height:148px;overflow:hidden}
+#feed li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:baseline;font-size:13px;padding:5px 0;border-bottom:1px solid var(--pipe)}
+#feed li i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+#feed li em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}
+#feed li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <button class="btn danger" id="disaster">Disaster event 💀</button>
+    <button class="btn go" id="replay" hidden>Replay to live</button>
+    <button class="btn" id="pausetraffic" aria-pressed="false" hidden>Pause traffic</button>
+    <button class="btn go" id="staticred" hidden>Return to RED</button>
+    <button class="btn" id="restore" hidden>Fail back to primary</button>
+  </div>
+  <div class="key" id="key" hidden role="group" aria-label="Key to box tags"></div>
+  <div hidden aria-hidden="true">
+    <button class="btn" id="surge">Surge</button>
+    <button class="btn" id="pause" aria-pressed="false">Pause</button>
+    <input type="range" id="speed" min="0.5" max="2.5" step="0.1" value="1">
+    <div class="status" id="status"><i></i><span>All systems operational</span></div>
+    <p class="hint" id="hint"></p>
+  </div>
+
+  <div class="stage" id="stage">
+    <svg id="sys" viewBox="0 0 1240 740" role="img" aria-label="Animated diagram of an insurance platform. Packets of data travel from customers, brokers and contact centre staff through apps, a web firewall and API gateway, into quoting, policy, claims, billing and fraud services, then into databases, an event stream, and out to partners.">
+      <g id="pipes"></g>
+      <g id="nodes"></g>
+      <g id="red" display="none"></g>
+      <g id="packets"></g>
+      <g id="fx"></g>
+      <rect id="sweep" class="sweep" x="0" y="0" width="5" height="740"/>
+      <g id="hero" class="hero"><text x="620" y="236" class="fo-title">The bunker survived</text><text x="620" y="264" class="fo-sub">Six sealed vaults, never exposed to the attack. RED is rebuilt from here.</text></g>
+      <g id="rescap" class="hero"><rect x="290" y="290" width="660" height="116" rx="18" class="focard"/><text x="620" y="338" class="fo-title">System restored</text><text x="620" y="368" class="fo-sub" id="rescapsub"></text></g>
+      <g id="redtag" display="none"><rect x="16" y="704" width="190" height="26" rx="13" class="redpill"/><text x="111" y="722" class="redtxt" id="redtxt">RED environment</text></g>
+      <g id="fo" class="fo" display="none">
+        <rect x="0" y="0" width="1240" height="600" class="scrim"/>
+        <rect x="290" y="246" width="660" height="180" rx="18" class="focard"/>
+        <text x="620" y="290" class="fo-title">Total outage</text>
+        <text x="620" y="320" class="fo-sub">Every component is down. The secure data bunker was never touched.</text>
+        <g id="fobtn" class="fobtn" role="button" tabindex="0" aria-label="Failover to RED">
+          <rect class="btnbg" x="480" y="346" width="280" height="56" rx="28"/>
+          <text x="620" y="381" class="fo-btn-text">Failover to RED</text>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <section class="foot">
+    <div class="card" hidden>
+      <h2>What has been processed</h2>
+      <div class="legend">
+        <div class="lg t-quote"><i></i>Quotes<span id="c-quote">0</span></div>
+        <div class="lg t-policy"><i></i>Policies sold<span id="c-policy">0</span></div>
+        <div class="lg t-claim"><i></i>Claims lodged<span id="c-claim">0</span></div>
+        <div class="lg t-pay"><i></i>Premiums paid<span id="c-pay">0</span></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="inflight">0</b><span>requests in flight</span></div>
+        <div class="stat"><b id="done">0</b><span>answers back to customers</span></div>
+        <div class="stat"><b id="lost">0</b><span>requests lost</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Live feed</h2>
+      <ul id="feed" role="log" aria-live="off" aria-label="Live event feed"></ul>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function(s){ return document.querySelector(s); };
+  var svg = $('#sys'), gPipes = $('#pipes'), gNodes = $('#nodes'), gPk = $('#packets'), gFx = $('#fx');
+
+  function el(tag, attrs, parent){
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(s, x, y, cls, parent, extra){
+    var a = { x: x, y: y, 'class': cls, 'text-anchor': 'middle' };
+    for (var k in (extra || {})) a[k] = extra[k];
+    var t = el('text', a, parent); t.textContent = s; return t;
+  }
+
+  /* ---------- geometry ---------- */
+  var UY = [140, 260, 380, 500];
+  var SY = [110, 220, 330, 440, 550];
+  var USERN = ['Mobile customer', 'Web customer', 'Broker', 'Contact centre'];
+  var APPN  = [['Mobile app', 'iOS and Android'], ['Web portal', 'Browser'], ['Broker portal', 'Partner channel'], ['Agent desktop', 'Internal tool']];
+  var SVCN  = [['Quotes & pricing', 'rate, underwrite'], ['Policy admin', 'issue, endorse'], ['Claims', 'intake, settle'], ['Billing', 'invoice, collect'], ['Fraud & risk', 'score, flag']];
+  var DBN   = ['Quote store', 'Policy DB', 'Claims DB', 'Ledger', 'Risk data lake'];
+  var PARTN = [['Credit bureau', 'scores applicants', 165], ['Repair network', 'assessors and garages', 385], ['Payment gateway', 'card and bank rails', 495]];
+
+  /* ---------- static pipes ---------- */
+  function pipe(d){
+    el('path', { d: d, 'class': 'pipe-wall' }, gPipes);
+    el('path', { d: d, 'class': 'pipe-flow' }, gPipes);
+  }
+  UY.forEach(function(y){
+    pipe('M77,' + y + ' L140,' + y);
+    pipe('M260,' + y + ' L282,' + y);
+    pipe('M318,' + y + ' L372,' + y);
+  });
+  SY.forEach(function(y){
+    pipe('M408,' + y + ' L500,' + y);
+    pipe('M640,' + y + ' L712,' + y);
+    pipe('M832,' + y + ' L904,' + y);
+  });
+  pipe('M908,275 L1080,275');
+  [[0, 165], [2, 385], [3, 495]].forEach(function(p){
+    var y = SY[p[0]] + 16;
+    pipe('M640,' + y + ' L668,' + y + ' L668,' + p[1] + ' L1080,' + p[1]);
+  });
+  pipe('M640,314 L684,314 L684,550 L640,550');
+  (function(){
+    var vg = el('g', { 'class': 'vault-pipe' }, gPipes);
+    el('path', { d: 'M860,110 L860,623', 'class': 'pipe-wall' }, vg);
+    el('path', { d: 'M860,110 L860,623', 'class': 'pipe-flow' }, vg);
+  })();
+
+  /* ---------- nodes ---------- */
+  var nodes = {};
+  function mk(id, glowEl, g, cx, cy, name){ nodes[id] = { f: 0, glow: glowEl, count: 0, subEl: null, g: g, cx: cx, cy: cy, name: name || '', state: 'alive', t: 0, skullX: cx, skullY: cy - 20 }; return nodes[id]; }
+
+  function box(id, cx, cy, w, h, rx, label, sub, opts){
+    opts = opts || {};
+    var g = el('g', {}, gNodes);
+    var glow = el('rect', { x: cx - w/2 - 5, y: cy - h/2 - 5, width: w + 10, height: h + 10, rx: rx + 4, 'class': 'glow', opacity: 0 }, g);
+    el('rect', { x: cx - w/2, y: cy - h/2, width: w, height: h, rx: rx, 'class': 'node' }, g);
+    var n = mk(id, glow, g, cx, cy, label || '');
+    n.skullX = cx + (w > 60 ? w/2 - 14 : 0); n.skullY = cy - h/2 + 6;
+    if (opts.cylinder){
+      el('path', { d: 'M' + (cx - w/2) + ',' + (cy - h/2) + ' a' + (w/2) + ',8 0 0 0 ' + w + ',0', 'class': 'cap' }, g);
+    }
+    if (label){
+      txt(label, cx, cy + (sub ? -3 : 4), 'lbl', g);
+      if (sub) n.subEl = txt(sub, cx, cy + 14, 'sub', g);
+    }
+    return n;
+  }
+
+  /* column labels */
+  [['People', 55], ['Apps', 200], ['Network', 345], ['Core services', 570], ['Data stores', 772], ['Event stream', 904], ['Partners and insight', 1150]]
+    .forEach(function(c){ txt(c[0], c[1], 52, 'col', gNodes); });
+
+  /* people */
+  UY.forEach(function(y, i){
+    var ug = el('g', {}, gNodes);
+    var glow = el('circle', { cx: 55, cy: y, r: 27, 'class': 'glow', opacity: 0 }, ug);
+    el('circle', { cx: 55, cy: y, r: 22, 'class': 'node' }, ug);
+    var un = mk('u' + i, glow, ug, 55, y, USERN[i]); un.skullX = 72; un.skullY = y - 14;
+    el('circle', { cx: 55, cy: y - 5, r: 5, 'class': 'ico' }, ug);
+    el('path', { d: 'M44,' + (y + 11) + ' q11,-15 22,0', 'class': 'ico' }, ug);
+    txt(USERN[i], 55, y + 42, 'sub', ug);
+  });
+  /* apps */
+  UY.forEach(function(y, i){ box('a' + i, 200, y, 120, 52, 10, APPN[i][0], APPN[i][1]); });
+  /* network */
+  box('waf', 300, 320, 36, 420, 10); nodes.waf.name = 'WAF and CDN'; txt('WAF and CDN', 300, 320, 'lbl', nodes.waf.g, { transform: 'rotate(-90 300 320)' });
+  box('gw', 390, 330, 36, 500, 10); nodes.gw.name = 'API gateway'; txt('API gateway', 390, 330, 'lbl', nodes.gw.g, { transform: 'rotate(-90 390 330)' });
+  /* services and stores */
+  SY.forEach(function(y, i){
+    box('s' + i, 570, y, 140, 64, 12, SVCN[i][0], SVCN[i][1]);
+    var d = box('d' + i, 772, y, 120, 58, 10, DBN[i], '0 writes', { cylinder: true });
+  });
+  /* stream */
+  box('bus', 904, 325, 10, 490, 5); nodes.bus.name = 'Event stream';
+  /* insight + partners */
+  box('ins', 1150, 275, 140, 68, 12, 'Customer 360', 'and analytics');
+  PARTN.forEach(function(p, i){ box('p' + i, 1150, p[2], 140, 52, 10, p[0], p[1]); });
+  box('bk', 860, 655, 420, 64, 14, 'Secure data bunker', 'write-only · 0 sealed');
+  nodes.bk.g.classList.add('vault');
+  el('rect', { x: 656, y: 629, width: 408, height: 52, rx: 10, 'class': 'vault-in' }, nodes.bk.g);
+  el('rect', { x: 674, y: 655, width: 18, height: 13, rx: 2.5, 'class': 'vault-ico' }, nodes.bk.g);
+  el('path', { d: 'M678,655 v-4 a5,5 0 0 1 10,0 v4', 'class': 'vault-ico' }, nodes.bk.g);
+  Object.keys(nodes).forEach(function(k2){
+    var nd = nodes[k2];
+    nd.skull = el('text', { x: nd.skullX, y: nd.skullY, 'class': 'skull', 'text-anchor': 'middle', display: 'none' }, nd.g);
+    nd.skull.textContent = '💀';
+  });
+
+  /* ---------- RED environment (built hidden, revealed on failover) ---------- */
+  var gRed = $('#red');
+  var rnodes = {}, redPhases = {}, rstate = { writes: 0, ingested: 0, events: 0, evTypes: { quote: 0, policy: 0, claim: 0, pay: 0 }, bar: null };
+  var PE = [['Claims', 'Officers'], ['', 'MAS'], ['IT', 'users']];
+  var PEN = ['Claims Officers', 'MAS', 'IT users'];
+  var PX = [400, 620, 840];
+  /* label, second line, accent colour (from the claims platform diagram) */
+  var RAPPS = [['Claims App', null, 'var(--claim)'], ['Command Centre', null, 'var(--pay)'], ['Agentic Skills', null, 'var(--vault)'], ['Case Management', null, 'var(--vault)'],
+               ['Claims Core', null, 'var(--claim)'], ['Unified Login', null, 'var(--muted)'], ['New Business', null, 'var(--quote)'], ['Fraud and Risk', null, 'var(--danger)']];
+  var RAPPN = ['Claims App', 'Command Centre', 'Agentic Skills', 'Case Management', 'Claims Core', 'Unified Login', 'New Business', 'Fraud and Risk'];
+  var APP_POS = [[416, 235], [552, 235], [688, 235], [824, 235], [416, 275], [552, 275], [688, 275], [824, 275]];
+  var RAPP_X = [354, 462, 570, 678, 786];
+  var RSLOT = [444, 540, 636, 732, 828, 924];
+  var RSLOTN = ['Claims', 'Payments', 'Identity', 'Content', 'Underwriting config', 'Product information'];
+  var RSLOTL = [['Claims', 'bunker'], ['Payments', 'bunker'], ['Identity', 'bunker'], ['Content', 'bunker'], ['Underwriting', 'config'], ['Product', 'information']];
+  var RLIB = [['Bank Validation', null], ['Theme', null], ['Agent Services', null], ['Kafka Services', null], ['Payment Services', null], ['IAG Widgets', null], ['Data Ingestion Services', null]];
+  function appCx(i){ return APP_POS[i][0]; }
+  function appCy(i){ return APP_POS[i][1]; }
+
+  function ph(n){ return redPhases[n] || (redPhases[n] = []); }
+  function rg(phase, cls){ var g = el('g', { 'class': 'rn' + (cls ? ' ' + cls : '') }, gRed); ph(phase).push(g); return g; }
+  function rpipe(phase, d, cls){
+    var g = el('g', { 'class': 'rp' + (cls ? ' ' + cls : '') }, gRed);
+    el('path', { d: d, 'class': 'pipe-wall' }, g);
+    el('path', { d: d, 'class': 'pipe-flow' }, g);
+    ph(phase).push(g);
+  }
+  function rbox(phase, id, cx, cy, w, h, rx, label, sub, o){
+    o = o || {};
+    var g = o.parent || rg(phase, o.cls);
+    var glow = el('rect', { x: cx - w/2 - 5, y: cy - h/2 - 5, width: w + 10, height: h + 10, rx: rx + 4, 'class': 'glow', opacity: 0 }, g);
+    el('rect', { x: cx - w/2, y: cy - h/2, width: w, height: h, rx: rx, 'class': 'node' + (o.nodeCls ? ' ' + o.nodeCls : '') }, g);
+    if (o.cyl) el('path', { d: 'M' + (cx - w/2) + ',' + (cy - h/2) + ' a' + (w/2) + ',8 0 0 0 ' + w + ',0', 'class': 'cap' }, g);
+    var n = { f: 0, glow: glow, count: 0, subEl: null, g: g, cx: cx, cy: cy, name: label || '', state: 'alive', t: 0, skullX: cx, skullY: cy, skull: null };
+    if (id) rnodes[id] = n;
+    if (label){
+      var s = o.small;
+      txt(label, cx, sub ? cy + (o.two ? -4 : (s ? -2 : -3)) : cy + 4, s ? ('lbl s' + (o.muted ? ' m' : '')) : 'lbl', g);
+      if (sub) n.subEl = txt(sub, cx, cy + (o.two ? 9 : (s ? 11 : 14)), o.two ? 'lbl s' : (s ? 'sub s' : 'sub'), g);
+    }
+    return n;
+  }
+
+  /* pipes first so nodes sit on top */
+  (function(){
+    var zg = el('g', { 'class': 'rp' }, gRed); ph(1).push(zg);
+    el('path', { d: 'M316,134 H1010 V598 H16 V250 H316 Z', 'class': 'zone' }, zg);
+    txt('Ring-fenced RED environment', 1000, 590, 'zlab', zg);
+  })();
+  RSLOT.forEach(function(cx){ rpipe(1, 'M' + cx + ',656 V610 H620 V576', 'vault-pipe'); });
+  rpipe(2, 'M620,528 V494');
+  rpipe(3, 'M620,296 V440');
+  rpipe(3, 'M250,198 H336');
+  rpipe(4, 'M416,212 H904');
+  [416, 552, 688, 824].forEach(function(cx){ rpipe(4, 'M' + cx + ',212 V218'); });
+  rpipe(4, 'M416,296 H824');
+  [416, 552, 688, 824].forEach(function(cx){ rpipe(4, 'M' + cx + ',292 V296'); });
+  [322, 364, 406].forEach(function(cy){ rpipe(5, 'M286,' + cy + ' H326 V296'); });
+  rpipe(5, 'M326,296 H416');
+  rpipe(9, 'M286,524 H326 V296');
+  rpipe(10, 'M687,337 H950 V548 H1042');
+  rpipe(10, 'M824,296 H950');
+  rpipe(6, 'M620,124 V140'); rpipe(6, 'M620,162 V212'); rpipe(6, 'M280,124 V406');
+  PX.forEach(function(px){ rpipe(6, 'M' + px + ',79 V100'); });
+  rpipe(7, 'M904,212 H1034', 'rfocus'); rpipe(7, 'M1128,244 V292', 'rfocus'); rpipe(7, 'M1128,340 V388', 'rfocus');
+
+  /* ingestion engine and the RED data tier */
+  rbox(1, 'ing', 620, 552, 200, 48, 10, 'Data ingestion engine', 'GoLang \u00b7 pulls from the bunker', { cls: 'ing' });
+  rbox(2, 'pg', 620, 467, 360, 54, 10, 'RED data tier', 'empty \u00b7 awaiting ingestion', { cyl: true });
+
+  /* Kubernetes cluster with the claims platform: applications on top, shared libraries below */
+  (function(){
+    var cg = rg(3);
+    el('rect', { x: 336, y: 172, width: 568, height: 222, rx: 14, 'class': 'clu' }, cg);
+    txt('Kubernetes cluster', 348, 185, 'cl', cg);
+    el('rect', { x: 344, y: 190, width: 552, height: 110, rx: 10, 'class': 'panelrs' }, cg);
+    txt('Applications', 356, 204, 'ph', cg);
+    txt('Secure digital experience platform', 888, 204, 'rslab', cg);
+    el('rect', { x: 344, y: 306, width: 552, height: 78, rx: 10, 'class': 'panellib' }, cg);
+    txt('Libraries', 356, 320, 'cl', cg);
+    txt('Business-agnostic, reusable components', 888, 320, 'cr', cg);
+  })();
+  (function(){
+    rbox(3, 'dep', 139, 198, 222, 56, 10, 'OutSystems Deployment Platform', 'ODC portal · runtime · deployment', { nodeCls: 'ext-n' });
+  })();
+  RLIB.forEach(function(l, i){
+    var cx = 419 + (i % 4) * 134, cy = i < 4 ? 337 : 365;
+    var n = rbox(3, 'lib' + i, cx, cy, 126, 24, 6, l[0], null, { small: true, muted: true });
+    el('rect', { x: cx - 63, y: cy - 12, width: 3, height: 24, rx: 1.5, style: 'fill:var(--muted)' }, n.g);
+  });
+  RAPPS.forEach(function(a, i){
+    var n = rbox(4, 'app' + i, appCx(i), appCy(i), 128, 34, 8, a[0], a[1], { small: true, two: !!a[1] });
+    el('rect', { x: appCx(i) - 64, y: appCy(i) - 17, width: 4, height: 34, rx: 2, style: 'fill:' + a[2] }, n.g);
+  });
+  (function(){
+    var hg = rg(4);
+    el('rect', { x: 347, y: 214, width: 138, height: 80, rx: 8, 'class': 'hl' }, hg);
+  })();
+
+  /* business operations apps: inside the RED perimeter, outside the OutSystems platform */
+  (function(){
+    var bg = rg(5);
+    el('rect', { x: 28, y: 262, width: 272, height: 172, rx: 10, 'class': 'panelbo' }, bg);
+    txt('Business ops and reporting apps', 40, 279, 'ph', bg);
+    txt('Agentic harnesses · generated from data', 40, 293, 'cl', bg);
+  })();
+  [['Complaints', 'customer complaints'], ['HR', 'people operations'], ['Regulatory reporting', 'MAS returns']].forEach(function(b, j){
+    var n = rbox(5, 'bo' + j, 164, [322, 364, 406][j], 244, 34, 8, b[0], b[1], { small: true });
+    el('rect', { x: 42, y: [322, 364, 406][j] - 17, width: 4, height: 34, rx: 2, style: 'fill:var(--muted)' }, n.g);
+    el('rect', { x: 240, y: [322, 364, 406][j] - 7, width: 44, height: 14, rx: 7, 'class': 'chip' }, n.g);
+    txt('agent', 262, [322, 364, 406][j] + 3.5, 'chiptxt', n.g);
+  });
+
+  /* core systems: systems of record inside the perimeter, outside the platform */
+  (function(){
+    var cg2 = rg(9);
+    el('rect', { x: 28, y: 446, width: 272, height: 122, rx: 10, 'class': 'panelcore' }, cg2);
+    txt('Core systems', 40, 463, 'ph', cg2);
+    txt('Complex legacy · ported or functional slices', 40, 477, 'cl', cg2);
+    txt('Agentic software factories, built for RED', 40, 491, 'cl', cg2);
+    rbox(9, 'cs0', 164, 524, 244, 34, 8, 'Underwriting', 'quote and policy rules', { small: true, parent: cg2 });
+    el('rect', { x: 222, y: 517, width: 62, height: 14, rx: 7, 'class': 'chip2' }, cg2);
+    txt('SW factory', 253, 527, 'chiptxt', cg2);
+    el('rect', { x: 42, y: 507, width: 4, height: 34, rx: 2, style: 'fill:var(--quote)' }, cg2);
+  })();
+
+  /* secure AI plane: Mistral, an open-weight model, reached through the platform's agent services */
+  (function(){
+    var ag = rg(10);
+    el('rect', { x: 1026, y: 464, width: 196, height: 130, rx: 12, 'class': 'panelai' }, ag);
+    txt('Secure AI plane', 1040, 484, 'ph', ag);
+    txt('Open-weight \u00b7 self-hosted', 1040, 498, 'cl', ag);
+    rbox(10, 'ai0', 1124, 548, 164, 44, 8, 'Mistral', 'open-weight model', { small: true, parent: ag });
+    el('rect', { x: 1042, y: 526, width: 4, height: 44, rx: 2, style: 'fill:var(--ai-edge)' }, ag);
+  })();
+
+  /* live run card, shown once RED is serving */
+  (function(){
+    var rc = rg(8);
+    el('rect', { x: 16, y: 602, width: 230, height: 96, rx: 12, 'class': 'node' }, rc);
+    txt('RED in operation', 30, 624, 'lbl', rc, { 'text-anchor': 'start' });
+    rstate.runEls = {};
+    [['Requests served', 'served', 644], ['Events stored', 'events', 662], ['Bunker reads since load', 'reads', 680]].forEach(function(r){
+      txt(r[0], 30, r[2], 'sub', rc, { 'text-anchor': 'start' });
+      rstate.runEls[r[1]] = txt('0', 232, r[2], 'lbl', rc, { 'text-anchor': 'end' });
+    });
+  })();
+  function updateRun(){
+    if (!rstate.runEls) return;
+    rstate.runEls.served.textContent = rstate.writes;
+    rstate.runEls.events.textContent = rstate.events;
+  }
+
+  /* ingress, load balancer, personas */
+  var kcN = rbox(6, 'kc', 620, 151, 170, 26, 8, 'Keycloak \u00b7 authentication', null, { small: true });
+  el('rect', { x: 536, y: 138, width: 3, height: 26, rx: 1.5, style: 'fill:var(--vault)' }, kcN.g);
+  rbox(6, 'lb', 620, 112, 940, 24, 8, 'Load balancer');
+  PX.forEach(function(px, i){
+    var pg = rg(6);
+    var glow = el('circle', { cx: px, cy: 62, r: 22, 'class': 'glow', opacity: 0 }, pg);
+    el('circle', { cx: px, cy: 62, r: 17, 'class': 'node' }, pg);
+    rnodes['pe' + i] = { f: 0, glow: glow, count: 0, subEl: null, g: pg, cx: px, cy: 62, name: PEN[i], state: 'alive', t: 0, skullX: px, skullY: 44, skull: null };
+    el('circle', { cx: px, cy: 58, r: 4, 'class': 'ico' }, pg);
+    el('path', { d: 'M' + (px - 9) + ',73 q9,-12 18,0', 'class': 'ico' }, pg);
+    if (PE[i][0]) txt(PE[i][0], px, 16, 'sub', pg);
+    if (PE[i][1]) txt(PE[i][1], px, 28, 'sub', pg);
+  });
+
+  /* event store and Kafka queue (events are written here, replayed later) */
+  rbox(7, 'cas', 1128, 220, 188, 48, 10, 'Event store \u00b7 NoSQL DB', 'Apache Cassandra \u00b7 0 events', { cls: 'rfocus' });
+  rbox(7, 'kaf', 1128, 316, 188, 48, 10, 'Apache Kafka', 'queue idle \u00b7 replay on demand', { cls: 'rfocus' });
+  var iagN = rbox(7, 'iag', 1128, 418, 188, 60, 10, 'IAG Live Enterprise', 'original environment \u00b7 waiting', { cls: 'rfocus', nodeCls: 'ext-n' });
+  el('rect', { x: 1050, y: 437, width: 156, height: 5, rx: 2.5, 'class': 'pbar' }, iagN.g);
+  rstate.bar = el('rect', { x: 1050, y: 437, width: 0, height: 5, rx: 2.5, 'class': 'pfill' }, iagN.g);
+
+  /* the bunker as it looks in the RED scene, docked bottom centre */
+  var gB2 = el('g', { id: 'bk2', 'class': 'vault' }, gRed);
+  gB2.style.opacity = '0'; gB2.style.transform = 'translate(0px,-311px) scale(1.12)';
+  var bkGlow = el('rect', { x: 255, y: 623, width: 730, height: 86, rx: 20, 'class': 'glow', opacity: 0 }, gB2);
+  el('rect', { x: 260, y: 628, width: 720, height: 76, rx: 16, 'class': 'node' }, gB2);
+  el('rect', { x: 266, y: 634, width: 708, height: 64, rx: 11, 'class': 'vault-in' }, gB2);
+  el('rect', { x: 272, y: 664, width: 18, height: 13, rx: 2.5, 'class': 'vault-ico' }, gB2);
+  el('path', { d: 'M276,664 v-4 a5,5 0 0 1 10,0 v4', 'class': 'vault-ico' }, gB2);
+  txt('Secure data', 300, 657, 'lbl', gB2, { 'text-anchor': 'start' });
+  txt('bunker', 300, 672, 'lbl', gB2, { 'text-anchor': 'start' });
+  txt('write-only', 300, 688, 'sub', gB2, { 'text-anchor': 'start' });
+  rnodes.bk = { f: 0, glow: bkGlow, count: 0, subEl: null, g: gB2, cx: 620, cy: 666, name: 'Secure data bunker', state: 'alive', t: 0, skullX: 620, skullY: 666, skull: null };
+  RSLOT.forEach(function(cx, i){
+    rbox(null, 'bs' + i, cx, 676, 88, 40, 8, RSLOTL[i][0], RSLOTL[i][1], { small: true, parent: gB2 });
+  });
+
+  /* ---------- status tags on the RED boxes (top right of each box) ---------- */
+  var TAGC = { live: 'var(--policy)', cloud: 'var(--policy)', mock: 'var(--quote)', demo: 'var(--vault)' };
+  var TAGLABEL = { live: 'Live, self-hosted', cloud: 'Live, externally hosted', mock: 'Mocked', demo: 'Demo' };
+  /* icon: coloured circle with a glyph, drawn centred on (cx, cy) */
+  function tagIcon(parent, kind, cx, cy, r){
+    r = r || 8;
+    var g = el('g', { transform: 'translate(' + cx + ',' + cy + ') scale(' + (r / 8) + ')' }, parent);
+    el('circle', { r: 8, style: 'fill:' + TAGC[kind] }, g);
+    var st = 'fill:none;stroke:var(--panel);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round';
+    if (kind === 'live'){
+      el('rect', { x: -4.5, y: -4.8, width: 9, height: 3.8, rx: 0.9, style: st }, g);
+      el('rect', { x: -4.5, y: 1, width: 9, height: 3.8, rx: 0.9, style: st }, g);
+      el('circle', { cx: 2.6, cy: -2.9, r: 0.6, style: 'fill:var(--panel)' }, g);
+      el('circle', { cx: 2.6, cy: 2.9, r: 0.6, style: 'fill:var(--panel)' }, g);
+    } else if (kind === 'cloud'){
+      el('path', { d: 'M-3,3.4 C-5.2,3.4 -5.2,0 -3,-0.2 C-2.8,-3 1,-3.8 2,-1 C4.8,-1.2 5.2,3.4 2.6,3.4 Z', style: st }, g);
+    } else if (kind === 'mock'){
+      el('rect', { x: -4.6, y: -3.6, width: 9.2, height: 7.2, rx: 1, style: st }, g);
+      el('path', { d: 'M-4.6,0 H4.6 M-1.5,-3.6 V3.6 M1.6,-3.6 V3.6', style: st }, g);
+    } else {
+      el('path', { d: 'M-0.7,-4 C-3.2,-4.8 -5,-2.8 -4.2,-1 C-5.2,0.6 -4,3.2 -2.2,3.2 C-1.6,4.2 -0.7,4 -0.7,3 Z', style: st }, g);
+      el('path', { d: 'M0.7,-4 C3.2,-4.8 5,-2.8 4.2,-1 C5.2,0.6 4,3.2 2.2,3.2 C1.6,4.2 0.7,4 0.7,3 Z', style: st }, g);
+    }
+    return g;
+  }
+  var gNotes = el('g', { id: 'notes', display: 'none' }, svg);
+  /* [kind, short text, box right edge, box top edge] */
+  [['mock', 'mocked with seed data', 980, 628],
+   ['live', 'live, self-hosted', 720, 528],
+   ['live', 'live, Postgres', 800, 440],
+   ['live', 'live, self-hosted', 904, 172],
+   ['live', 'live, self-hosted', 705, 138],
+   ['live', 'live, self-hosted', 300, 262],
+   ['cloud', 'live', 250, 170],
+   ['mock', 'live, mocked for replays', 1222, 292],
+   ['cloud', 'live, GCP models', 1222, 464],
+   ['demo', 'demo, PDX tooling', 300, 446]].forEach(function(n){
+    var w = Math.round(30 + n[1].length * 5.2), x = n[2] - 6 - w, y = n[3];
+    el('rect', { x: x, y: y - 9, width: w, height: 18, rx: 9, 'class': 'anno' }, gNotes);
+    tagIcon(gNotes, n[0], x + 10, y, 7);
+    txt(n[1], x + 22, y + 3.5, 'annotxt', gNotes, { style: 'text-anchor:start' });
+  });
+  /* links out to live applications, active in the static review view only */
+  var URL_OS = 'https://ial-696-dev.outsystems.app/UnifiedLogin/NRMA';
+  var URL_HARNESS = 'https://red-harness-330847750845.australia-southeast1.run.app/';
+  function linkEl(e, url, tip){
+    if (!e) return;
+    e.classList.add('lnk');
+    var t = el('title', {}, e); t.textContent = tip;
+    e.addEventListener('click', function(){ if (scene === 'static') window.open(url, '_blank', 'noopener'); });
+  }
+  linkEl(gRed.querySelector('.panelrs'), URL_OS, 'Open the OutSystems platform in a new tab');
+  linkEl(rnodes.dep.g, URL_OS, 'Open the OutSystems platform in a new tab');
+  for (var li2 = 0; li2 < 8; li2++) linkEl(rnodes['app' + li2].g, URL_OS, 'Open the OutSystems platform in a new tab');
+  linkEl(gRed.querySelector('.panelbo'), URL_HARNESS, 'Open the agentic harness in a new tab');
+  for (var hi = 0; hi < 3; hi++) linkEl(rnodes['bo' + hi].g, URL_HARNESS, 'Open the agentic harness in a new tab');
+  function showNotes(){ gNotes.removeAttribute('display'); }
+  function hideNotes(){ gNotes.setAttribute('display', 'none'); }
+
+  /* key for the static RED view */
+  (function(){
+    var k = $('#key');
+    ['live', 'cloud', 'mock', 'demo'].forEach(function(kind){
+      var sp = document.createElement('span');
+      var sv = document.createElementNS(NS, 'svg'); sv.setAttribute('width', 20); sv.setAttribute('height', 20); sv.setAttribute('viewBox', '0 0 20 20'); sv.setAttribute('aria-hidden', 'true');
+      tagIcon(sv, kind, 10, 10, 9);
+      sp.appendChild(sv);
+      sp.appendChild(document.createTextNode(TAGLABEL[kind]));
+      k.appendChild(sp);
+    });
+  })();
+
+  /* Kafka replay queue for the original architecture (hidden until the replay returns there) */
+  var gKq = el('g', { id: 'kq', display: 'none' }, svg);
+  svg.insertBefore(gKq, gRed);
+  el('path', { d: 'M390,629 V580', 'class': 'pipe-wall' }, gKq);
+  el('path', { d: 'M390,629 V580', 'class': 'pipe-flow' }, gKq);
+  var kqGlow = el('rect', { x: 285, y: 624, width: 210, height: 62, rx: 14, 'class': 'glow', opacity: 0 }, gKq);
+  el('rect', { x: 290, y: 629, width: 200, height: 52, rx: 10, 'class': 'node' }, gKq);
+  txt('Apache Kafka', 390, 652, 'lbl', gKq);
+  var kqSub = txt('replay queue', 390, 669, 'sub', gKq);
+  var kqNode = { f: 0, glow: kqGlow, count: 0, subEl: kqSub, g: gKq, cx: 390, cy: 655, name: 'Apache Kafka', state: 'alive', t: 0, skullX: 390, skullY: 640, skull: null };
+
+  /* ---------- packets ---------- */
+  var packets = [];
+  var speedMul = 1, paused = false;
+  var inflightEl = $('#inflight'), doneEl = $('#done');
+  var doneCount = 0;
+
+  function P(x, y, id){ return { x: x, y: y, id: id || null }; }
+  function reverse(r){ return r.slice().reverse().map(function(p){ return { x: p.x, y: p.y, id: p.id }; }); }
+
+  function flash(id, cls, amt){
+    var n = nodes[id]; if (!n) return;
+    n.f = Math.max(n.f, amt);
+    n.glow.setAttribute('class', 'glow ' + cls);
+  }
+
+  function mkPacket(route, cls, opt){
+    opt = opt || {};
+    var seg = [0];
+    for (var i = 1; i < route.length; i++){
+      var dx = route[i].x - route[i-1].x, dy = route[i].y - route[i-1].y;
+      seg.push(seg[i-1] + Math.max(0.01, Math.sqrt(dx*dx + dy*dy)));
+    }
+    var g = el('g', { 'class': cls }, gPk);
+    el('circle', { r: opt.hollow ? 8 : 11, 'class': 'halo' }, g);
+    el('circle', { r: opt.hollow ? 4.5 : 5, 'class': 'pk' + (opt.hollow ? ' hollow' : '') }, g);
+    var p = { route: route, seg: seg, total: seg[seg.length - 1], d: 0, speed: opt.speed || 250, g: g, next: 0, cls: cls, opt: opt, amt: opt.hollow ? 0.55 : 1 };
+    packets.push(p);
+    place(p);
+    return p;
+  }
+
+  function place(p){
+    var i = Math.max(0, Math.min(p.route.length - 2, p.next - 1));
+    var a = p.route[i], b = p.route[i + 1];
+    var t = Math.max(0, Math.min(1, (p.d - p.seg[i]) / (p.seg[i + 1] - p.seg[i])));
+    p.g.setAttribute('transform', 'translate(' + (a.x + (b.x - a.x) * t).toFixed(1) + ',' + (a.y + (b.y - a.y) * t).toFixed(1) + ')');
+  }
+
+  function step(p, dt){
+    p.d += p.speed * speedMul * dt;
+    while (p.next < p.route.length && p.seg[p.next] <= p.d){
+      var pt = p.route[p.next];
+      if (pt.id && !p.opt.restore && nodes[pt.id] && nodes[pt.id].state !== 'alive'){ kill(p, pt); return true; }
+      if (pt.id) flash(pt.id, p.cls, p.amt);
+      if (p.opt.onVisit) p.opt.onVisit(pt, p.next);
+      p.next++;
+    }
+    if (p.d >= p.total) return true;
+    place(p);
+    return false;
+  }
+
+  /* ---------- flows ---------- */
+  var FLOWS = {
+    quote:  { users: [0, 1, 2], s: 0, partner: 0, text: 'Quote' },
+    policy: { users: [1, 2],    s: 1, partner: null, text: 'Policy' },
+    claim:  { users: [0, 3],    s: 2, partner: 1, text: 'Claim' },
+    pay:    { users: [0, 1],    s: 3, partner: 2, text: 'Payment' }
+  };
+  var PREFIX = { quote: 'QT', policy: 'PL', claim: 'CL', pay: 'PY' };
+  var seq = { quote: 48200, policy: 31400, claim: 9700, pay: 220100 };
+  var counts = { quote: 0, policy: 0, claim: 0, pay: 0 };
+  var TYPES = ['quote', 'policy', 'claim', 'pay'];
+
+  function mainRoute(u, s){
+    var uy = UY[u], sy = SY[s];
+    return [P(55, uy, 'u' + u), P(200, uy, 'a' + u), P(300, uy, 'waf'), P(390, uy, 'gw'), P(390, sy), P(570, sy, 's' + s), P(772, sy, 'd' + s)];
+  }
+
+  function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+
+  function log(type, msg, ms){
+    var feed = $('#feed');
+    var li = document.createElement('li');
+    li.className = 't-' + type;
+    var now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    li.innerHTML = '<i></i><span></span><em></em>';
+    li.children[1].textContent = msg;
+    li.children[2].textContent = now + ' · ' + (typeof ms === 'number' ? ms + ' ms' : ms);
+    feed.insertBefore(li, feed.firstChild);
+    while (feed.children.length > 6) feed.removeChild(feed.lastChild);
+  }
+
+  function setText(id, v){ $(id).textContent = v.toLocaleString('en-US'); }
+
+  function spawn(type){
+    if (scene !== 'blue'){ if (scene === 'red') spawnRed(type); return; }
+    if (packets.length > 90) return;
+    var f = FLOWS[type];
+    var alive = f.users.filter(function(x){ return nodes['u' + x].state === 'alive'; });
+    if (!alive.length) return;
+    var u = pick(alive), s = f.s, sy = SY[s];
+    var cls = 't-' + type;
+    var ref = PREFIX[type] + '-' + (++seq[type]);
+    var route = mainRoute(u, s);
+    var handled = {};
+
+    mkPacket(route, cls, { speed: 250, onVisit: function(pt){
+      if (pt.id === 's' + s && !handled.svc){
+        handled.svc = true;
+        /* partner call */
+        if (f.partner !== null){
+          var lane = PARTN[f.partner][2], y = sy + 16;
+          var pr = [P(570, y), P(668, y), P(668, lane), P(1150, lane, 'p' + f.partner)];
+          mkPacket(pr, cls, { speed: 280, onVisit: null });
+          setTimeout(function(){
+            mkPacket(reverse(pr), cls, { hollow: true, speed: 340 });
+          }, 2600 / speedMul);
+        }
+        /* claims also get a fraud check */
+        if (type === 'claim'){
+          var risk = [P(570, 314), P(684, 314), P(684, 550), P(570, 550, 's4')];
+          mkPacket(risk, cls, { speed: 230, onVisit: function(q){
+            if (q.id === 's4'){
+              mkPacket([P(570, 550), P(772, 550, 'd4')], cls, { speed: 230, onVisit: function(w){
+                if (w.id === 'd4'){ nodes.d4.count++; nodes.d4.subEl.textContent = nodes.d4.count.toLocaleString('en-US') + ' writes'; }
+              }});
+              log('claim', ref + ' · scored by Fraud & risk · stored in data lake', 40 + Math.floor(Math.random() * 80));
+            }
+          }});
+        }
+      }
+      if (pt.id === 'd' + s && !handled.db){
+        handled.db = true;
+        var n = nodes['d' + s]; n.count++; n.subEl.textContent = n.count.toLocaleString('en-US') + ' writes';
+        counts[type]++; setText('#c-' + type, counts[type]);
+        /* publish to event stream, then analytics */
+        mkPacket([P(772, sy), P(904, sy), P(904, 275, 'bus'), P(1150, 275, 'ins')], cls, { speed: 290 });
+        /* sealed copy into the write-only bunker, on its own pipe */
+        mkPacket([P(772, sy), P(860, sy), P(860, 623, 'bk')], 't-vault', { speed: 280, onVisit: function(q){
+          if (q.id === 'bk'){ var b = nodes.bk; b.count++; b.subEl.textContent = 'write-only · ' + b.count.toLocaleString('en-US') + ' sealed'; }
+        }});
+        /* answer back to the customer */
+        mkPacket(reverse(route), cls, { hollow: true, speed: 380, onVisit: function(q, i){
+          if (i === route.length - 1){ doneCount++; setText('#done', doneCount); }
+        }});
+        log(type, ref + ' · ' + USERN[u] + ' → ' + SVCN[s][0] + ' → ' + DBN[s], 90 + Math.floor(Math.random() * 190));
+      }
+    }});
+  }
+
+  /* ---------- loop ---------- */
+  var last = performance.now(), acc = 0, nextIn = 0.4;
+  var weights = [['quote', 0.3], ['policy', 0.2], ['claim', 0.22], ['pay', 0.28]];
+  function randomType(){
+    var r = Math.random(), c = 0;
+    for (var i = 0; i < weights.length; i++){ c += weights[i][1]; if (r < c) return weights[i][0]; }
+    return 'quote';
+  }
+
+  function frame(now){
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!paused){
+      acc += dt;
+      if (acc >= nextIn){ acc = 0; nextIn = (0.55 + Math.random() * 0.6) / speedMul; spawn(randomType()); }
+      for (var i = packets.length - 1; i >= 0; i--){
+        if (step(packets[i], dt)){
+          var p = packets[i];
+          if (p.g.parentNode) p.g.parentNode.removeChild(p.g);
+          if (p.opt.onDone) p.opt.onDone();
+          packets.splice(i, 1);
+        }
+      }
+    }
+    if (disaster.on && !paused && disaster.queue.length){
+      disaster.acc += dt;
+      if (disaster.acc >= disaster.next){
+        disaster.acc -= disaster.next;
+        disaster.next = Math.max(0.12, 0.55 - disaster.hit * 0.018);
+        attack(disaster.queue.shift());
+      }
+    }
+    for (var k in nodes){
+      var n = nodes[k];
+      if (n.state === 'dying'){
+        n.t -= dt;
+        if (n.t <= 0){
+          n.state = 'dead'; n.g.classList.add('dead'); n.skull.removeAttribute('display');
+          n.f = 0; n.glow.setAttribute('opacity', 0);
+        } else {
+          n.glow.setAttribute('opacity', (0.25 + 0.35 * Math.abs(Math.sin(n.t * 22))).toFixed(3));
+        }
+      } else if (n.f > 0){
+        n.f = Math.max(0, n.f - dt * 1.7);
+        n.glow.setAttribute('opacity', (n.f * 0.5).toFixed(3));
+      }
+    }
+    for (var j = fxs.length - 1; j >= 0; j--){
+      var fx = fxs[j]; fx.age += dt;
+      if (fx.age >= fx.life){ gFx.removeChild(fx.el); fxs.splice(j, 1); continue; }
+      var tt = fx.age / fx.life;
+      fx.el.setAttribute('r', (8 + fx.max * tt).toFixed(1));
+      fx.el.setAttribute('opacity', (1 - tt).toFixed(2));
+    }
+    if (failover.on && !paused){
+      failover.t += dt;
+      var due = failover.steps.filter(function(s){ return s.at <= failover.t; });
+      if (due.length){
+        failover.steps = failover.steps.filter(function(s){ return s.at > failover.t; });
+        due.forEach(function(s){ s.fn(); });
+      }
+    }
+    if (disaster.on && !foShown && !disaster.queue.length && allDown()) showFo();
+
+    inflightEl.textContent = packets.filter(function(p){ return !p.opt.hollow; }).length;
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- controls ---------- */
+  var pauseBtn = $('#pause'), hint = $('#hint');
+  function setPaused(v){
+    paused = v;
+    pauseBtn.textContent = v ? 'Play' : 'Pause';
+    pauseBtn.setAttribute('aria-pressed', v ? 'true' : 'false');
+    svg.classList.toggle('paused', v);
+    if (!v) hint.textContent = '';
+  }
+  pauseBtn.addEventListener('click', function(){ setPaused(!paused); });
+  document.querySelectorAll('[data-type]').forEach(function(b){
+    b.addEventListener('click', function(){ if (paused) setPaused(false); spawn(b.getAttribute('data-type')); });
+  });
+  $('#surge').addEventListener('click', function(){
+    if (paused) setPaused(false);
+    for (var i = 0; i < 20; i++) (function(i){ setTimeout(function(){ spawn(randomType()); }, i * 130); })(i);
+  });
+  $('#speed').addEventListener('input', function(e){ speedMul = parseFloat(e.target.value); });
+
+  /* ---------- disaster ---------- */
+  var disaster = { on: false, queue: [], acc: 0, next: 0.6, hit: 0 };
+  var fxs = [], lost = 0, lastLoss = 0;
+  var stage = $('#stage'), statusEl = $('#status'), disasterBtn = $('#disaster'), restoreBtn = $('#restore');
+
+  function burst(x, y, max, life, cls){
+    var c = el('circle', { cx: x, cy: y, r: 8, 'class': 'fx' + (cls ? ' ' + cls : '') }, gFx);
+    fxs.push({ el: c, age: 0, life: life || 0.9, max: max || 55 });
+  }
+  function kill(p, pt){
+    burst(pt.x, pt.y, 24, 0.5);
+    if (!p.opt.hollow){
+      lost++; setText('#lost', lost);
+      var now = performance.now();
+      if (now - lastLoss > 650){
+        lastLoss = now;
+        log('danger', 'Request lost at ' + nodes[pt.id].name, 'timeout');
+      }
+    }
+  }
+  function shuffle(a){
+    for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function updateStatus(){
+    var ids = Object.keys(nodes).filter(function(id){ return id !== 'bk'; }), tot = ids.length;
+    var down = ids.filter(function(id){ return nodes[id].state !== 'alive'; }).length;
+    var span = statusEl.querySelector('span');
+    statusEl.className = 'status';
+    svg.classList.remove('blackout');
+    if (failover.on){ statusEl.classList.add('red'); span.textContent = failover.msg || 'Failing over to RED'; }
+    else if (!down){
+      if (redMode){ statusEl.classList.add('red'); span.textContent = 'Operating on the secure RED environment'; }
+      else { span.textContent = 'All systems operational'; }
+    }
+    else if (down < tot){ statusEl.classList.add('warn'); span.textContent = 'Degraded: ' + down + ' of ' + tot + ' components down'; }
+    else { statusEl.classList.add('out'); span.textContent = 'Total outage: all traffic has stopped'; svg.classList.add('blackout'); }
+  }
+  function attack(id){
+    var n = nodes[id]; if (!n || n.state !== 'alive') return;
+    n.state = 'dying'; n.t = 0.6; disaster.hit++;
+    n.glow.setAttribute('class', 'glow t-danger');
+    burst(n.cx, n.cy, 60, 0.9);
+    if (disaster.hit % 6 === 3) repel();
+    log('danger', 'ALERT · ' + n.name + ' compromised', 'offline');
+    updateStatus();
+    if (!disaster.queue.length) log('danger', 'TOTAL OUTAGE · no components left', 'down');
+  }
+  function startDisaster(){
+    if (disaster.on || failover.on) return;
+    if (paused) setPaused(false);
+    var ids = Object.keys(nodes);
+    var rest = shuffle(ids.filter(function(id){ return id !== 'bk' && !/^u\d$/.test(id); }));
+    var users = shuffle(ids.filter(function(id){ return /^u\d$/.test(id); }));
+    var q = rest.slice();
+    users.forEach(function(u){
+      var lo = Math.floor(q.length * 0.55);
+      q.splice(lo + Math.floor(Math.random() * (q.length - lo + 1)), 0, u);
+    });
+    disaster.on = true; disaster.queue = q; disaster.acc = 0; disaster.next = 0.4; disaster.hit = 0;
+    stage.classList.add('alert');
+    disasterBtn.disabled = true; disasterBtn.textContent = 'Under attack…';
+    restoreBtn.hidden = true; foShown = false;
+    log('danger', 'DISASTER · coordinated attack detected', 'now');
+  }
+  var failover = { on: false, t: 0, steps: [], restored: 0, msg: '' };
+  var redMode = false, foShown = false, scene = 'blue', pullAcc = 0;
+  var foEl = $('#fo'), foBtn = $('#fobtn'), redTag = $('#redtag');
+
+  function allDown(){
+    return Object.keys(nodes).every(function(id){ return id === 'bk' || nodes[id].state === 'dead'; });
+  }
+  function repel(){
+    var b = nodes.bk;
+    burst(b.cx, b.cy, 70, 1.1, 'vault');
+    b.f = 1; b.glow.setAttribute('class', 'glow t-vault');
+    log('vault', 'Attack on Secure data bunker repelled', 'blocked');
+  }
+  function showFo(){
+    foShown = true;
+    foEl.removeAttribute('display');
+    foEl.setAttribute('class', 'fo show');
+    disasterBtn.textContent = 'Total outage';
+    log('vault', 'Bunker intact · RED environment standing by', 'waiting');
+  }
+  function hideFo(){ foEl.setAttribute('display', 'none'); foEl.setAttribute('class', 'fo'); }
+
+  function after(delay, fn){ failover.steps.push({ at: failover.t + delay, fn: fn }); }
+
+  function clearPackets(){
+    packets.forEach(function(p){ if (p.g.parentNode) p.g.parentNode.removeChild(p.g); });
+    packets.length = 0;
+  }
+  /* sweep a red line across the pane; everything it passes crumbles away (the bunker stays) */
+  function wipeOld(){
+    var targets = [];
+    Array.prototype.forEach.call(gNodes.children, function(c){ if (c !== nodes.bk.g) targets.push(c); });
+    Array.prototype.forEach.call(gPipes.children, function(c){ targets.push(c); });
+    var sw = $('#sweep');
+    sw.style.transition = 'none'; sw.style.transform = 'translateX(-10px)'; sw.style.opacity = '0.9';
+    void sw.getBoundingClientRect();
+    sw.style.transition = 'transform 1.6s linear, opacity .4s ease 1.4s';
+    sw.style.transform = 'translateX(1245px)'; sw.style.opacity = '0';
+    targets.forEach(function(c){
+      var cx = 0;
+      try { var b = c.getBBox(); cx = b.x + b.width / 2; } catch (e) {}
+      c.style.transitionDelay = ((cx / 1240) * 1.5).toFixed(2) + 's';
+      c.classList.add('wipe');
+    });
+    return targets;
+  }
+  function setMsg(m){ failover.msg = m; updateStatus(); }
+  function reveal(phase, gap){
+    (redPhases[phase] || []).forEach(function(e, i){
+      e.style.transitionDelay = (i * gap).toFixed(2) + 's';
+      e.classList.add('in');
+    });
+  }
+  function setPgSub(){
+    var s = rstate.ingested < RSLOT.length
+      ? (rstate.ingested ? rstate.ingested + ' of ' + RSLOT.length + ' vaults ingested' : 'empty · awaiting ingestion')
+      : 'restored · ' + rstate.writes + ' new writes';
+    rnodes.pg.subEl.textContent = s;
+    updateRun();
+  }
+
+  /* RED traffic: Claims Officers, MAS and IT users working through the claims platform */
+  var RFLOWS = {
+    quote:  [{ users: [1, 2], apps: [1],    libs: ['lib5'] }, { users: [0], apps: [6], libs: ['lib5'] }],
+    policy: [{ users: [0],    apps: [2],    libs: ['lib2'] }, { users: [0, 2], apps: [6], libs: ['lib1'] }],
+    claim:  [{ users: [0],    apps: [0, 4], libs: ['lib0'] }, { users: [0], apps: [3], libs: ['lib0'] }, { users: [0, 2], apps: [7], libs: ['lib0'] }],
+    pay:    [{ users: [0],    apps: [0, 4], libs: ['lib4'] }]
+  };
+  function redRoute(u, apps){
+    var px = PX[u], cx = appCx(apps[0]);
+    var r = [P(px, 62, 'pe' + u), P(px, 112, 'lb'), P(620, 112), P(620, 151, 'kc'), P(620, 212), P(cx, 212)];
+    apps.forEach(function(a){ r.push(P(cx, appCy(a), 'app' + a)); });
+    r.push(P(cx, 296)); r.push(P(620, 296)); r.push(P(620, 467, 'pg'));
+    return r;
+  }
+  function aiCall(route, label){
+    mkPacket(route, 't-ai', { speed: 260, onVisit: function(q){
+      if (q.id === 'ai0'){
+        var n = rnodes.ai0; n.count++; n.subEl.textContent = n.count + ' inferences';
+        mkPacket(reverse(route), 't-ai', { hollow: true, speed: 330 });
+        log('ai', label + ' \u2192 Mistral in the secure AI plane', 160 + Math.floor(Math.random() * 240));
+      }
+    }});
+  }
+  function underwriting(cls){
+    mkPacket([P(620, 296), P(326, 296), P(326, 524), P(164, 524, 'cs0')], cls, { speed: 280, onVisit: function(q){
+      if (q.id === 'cs0'){ var n = rnodes.cs0; n.count++; n.subEl.textContent = n.count + ' decisions'; }
+    }});
+  }
+  var BIZ = [
+    { name: 'Complaints', type: 'claim', users: [0] },
+    { name: 'HR', type: 'pay', users: [2] },
+    { name: 'Regulatory reporting', type: 'quote', users: [1] }
+  ];
+  var BIZ_Y = [322, 364, 406];
+  /* a business ops app: its own app, but its data goes through the platform (Claims Core) to the RED data tier */
+  function spawnBiz(j){
+    if (packets.length > 90) return;
+    var b = BIZ[j], type = b.type, cls = 't-' + type, u = pick(b.users), cy = BIZ_Y[j], px = PX[u];
+    var ref = PREFIX[type] + '-' + (++seq[type]);
+    var route = [P(px, 62, 'pe' + u), P(px, 112, 'lb'), P(280, 112), P(280, cy, 'bo' + j), P(326, cy), P(326, 296), P(416, 296, 'app4'), P(620, 296), P(620, 467, 'pg')];
+    var handled = {};
+    mkPacket(route, cls, { speed: 250, onVisit: function(pt){
+      if (pt.id === 'app4' && !handled.app){
+        handled.app = true;
+        if (Math.random() < 0.6) aiCall([P(416, 296), P(620, 296), P(620, 337), P(687, 337, 'lib2'), P(950, 337), P(950, 548), P(1124, 548, 'ai0')], b.name + ' (agentic harness)');
+        mkPacket([P(416, 275), P(416, 212), P(1128, 212, 'cas')], cls, { speed: 300, onVisit: function(q){
+          if (q.id === 'cas'){ rstate.events++; rstate.evTypes[type]++; setCasSub(); }
+        }});
+      }
+      if (pt.id === 'pg' && !handled.pg){
+        handled.pg = true;
+        rstate.writes++; setPgSub();
+        counts[type]++; setText('#c-' + type, counts[type]);
+        mkPacket(reverse(route), cls, { hollow: true, speed: 380, onVisit: function(q, i){
+          if (i === route.length - 1){ doneCount++; setText('#done', doneCount); }
+        }});
+        log(type, ref + ' · ' + PEN[u] + ' → ' + b.name + ' → Claims Core → RED data tier', 90 + Math.floor(Math.random() * 190));
+      }
+    }});
+  }
+  function spawnRed(type){
+    if (packets.length > 90) return;
+    if (type !== 'policy' && Math.random() < 0.4){ spawnBiz(type === 'claim' ? 0 : (type === 'pay' ? 1 : 2)); return; }
+    var f = pick(RFLOWS[type]), u = pick(f.users), apps = f.apps, cls = 't-' + type;
+    var ref = PREFIX[type] + '-' + (++seq[type]);
+    var route = redRoute(u, apps), handled = {};
+    var names = apps.map(function(a){ return RAPPN[a]; }).join(' \u2192 ');
+    mkPacket(route, cls, { speed: 250, onVisit: function(pt){
+      if (pt.id === 'kc') flash('app5', cls, 0.6);
+      if (pt.id === 'app' + apps[0] && !handled.app){
+        handled.app = true;
+        f.libs.concat(['lib3']).forEach(function(l){ flash(l, cls, 0.7); });
+        if (apps[0] === 2) aiCall([P(688, 235), P(688, 296), P(950, 296), P(950, 548), P(1124, 548, 'ai0')], 'Agentic Skills');
+        var cx = appCx(apps[0]), cy = appCy(apps[0]);
+        mkPacket([P(cx, cy), P(cx, 212), P(1128, 212, 'cas')], cls, { speed: 300, onVisit: function(q){
+          if (q.id === 'cas'){ rstate.events++; rstate.evTypes[type]++; setCasSub(); }
+        }});
+      }
+      if (pt.id === 'pg' && !handled.pg){
+        handled.pg = true;
+        rstate.writes++; setPgSub();
+        counts[type]++; setText('#c-' + type, counts[type]);
+        mkPacket(reverse(route), cls, { hollow: true, speed: 380, onVisit: function(q, i){
+          if (i === route.length - 1){ doneCount++; setText('#done', doneCount); }
+        }});
+        if (type === 'quote' || type === 'policy') underwriting(cls);
+        log(type, ref + ' \u00b7 ' + PEN[u] + ' \u2192 ' + names + ' \u2192 RED data tier', 90 + Math.floor(Math.random() * 190));
+      }
+    }});
+  }
+  function ingestRoute(i){
+    var cx = RSLOT[i];
+    return [P(cx, 676, 'bs' + i), P(cx, 610), P(620, 610), P(620, 552, 'ing'), P(620, 467, 'pg')];
+  }
+  function ingestWave(){
+    RSLOT.forEach(function(cx, i){
+      after(0.32 * i, function(){
+        mkPacket(ingestRoute(i), 't-vault', { speed: 300, onVisit: function(pt){
+          if (pt.id === 'ing') flash('lib6', 't-vault', 0.8);
+          if (pt.id === 'pg'){
+            rstate.ingested++; setPgSub();
+            if (rstate.ingested === RSLOT.length) after(0.8, finishFailover);
+          }
+        }});
+        log('vault', 'Ingestion engine pulls ' + RSLOTN[i] + ' from the bunker', 'pull');
+      });
+    });
+  }
+  function finishFailover(){
+    failover.on = false; failover.msg = ''; foShown = false;
+    scene = 'red';
+    svg.classList.add('bunker-idle');
+    reveal(8, 0);
+    $('#redtxt').textContent = 'RED environment · live';
+    log('policy', 'RED is running · platform apps and business ops apps serving users', 'live');
+    rnodes.ing.subEl.textContent = 'GoLang · initial load complete';
+    log('vault', 'Initial ingestion complete · bunker sealed, no further reads', 'sealed');
+    restoreBtn.hidden = false; restoreBtn.textContent = 'Reset demo'; replayBtn.hidden = false; ptBtn.hidden = false;
+    updateStatus();
+    log('policy', 'RED live · secure OutSystems platform serving customers', 'ok');
+  }
+  function startFailover(){
+    if (failover.on) return;
+    failover.on = true; failover.t = 0; failover.steps = []; failover.restored = 0;
+    failover.msg = 'Failing over to RED: wiping compromised infrastructure';
+    disaster.on = false; disaster.queue = [];
+    scene = 'transition'; redMode = true;
+    stage.classList.remove('alert');
+    hideFo();
+    disasterBtn.hidden = true; restoreBtn.hidden = true;
+    log('danger', 'FAILOVER · wiping all compromised infrastructure', 'now');
+    updateStatus();
+    var oldBk = nodes.bk.g, b2 = $('#bk2'), hero = $('#hero');
+    var oldTargets = wipeOld();
+    oldNodes = nodes; oldBkG = oldBk; oldTargetsAll = oldTargets;
+    clearPackets();
+    gRed.removeAttribute('display');
+
+    after(2.6, function(){
+      oldTargets.forEach(function(c){ c.setAttribute('display', 'none'); });
+      setMsg('Failing over to RED: only the bunker is left');
+      oldBk.style.transition = 'transform 1.4s cubic-bezier(.55,0,.2,1), opacity .7s ease';
+      oldBk.style.transform = 'translate(-240px,-300px)';
+      log('vault', 'Bunker moving to the centre of the pane', 'secure');
+    });
+    after(4.1, function(){
+      nodes = rnodes;
+      oldBk.style.opacity = '0';
+      b2.style.opacity = '1';
+      hero.classList.add('show');
+    });
+    after(4.9, function(){
+      log('vault', 'Bunker unsealed · 6 sealed vaults online', 'ok');
+      RSLOT.forEach(function(cx, i){
+        after(0.28 * i, function(){
+          flash('bs' + i, 't-vault', 1);
+          burst(620 + (cx - 620) * 1.12, 366, 34, 0.7, 'vault');
+        });
+      });
+    });
+    after(7.4, function(){
+      hero.classList.remove('show');
+      b2.style.transform = 'translate(0px,0px) scale(1)';
+      svg.classList.add('red-env'); redTag.removeAttribute('display'); $('#redtxt').textContent = 'RED environment · building';
+      setMsg('Failing over to RED: building the secure environment');
+    });
+    after(8.2, function(){ reveal(1, 0.1); log('policy', 'Ring-fenced RED environment created', 'ok'); });
+    after(9.2, function(){ reveal(2, 0.1); log('policy', 'RED data tier provisioned', 'ok'); });
+    after(10.0, function(){ reveal(3, 0.08); log('policy', 'Kubernetes cluster and shared libraries online', 'ok'); });
+    after(11.2, function(){ reveal(4, 0.12); log('policy', 'Claims platform applications deployed', 'ok'); });
+    after(12.1, function(){ reveal(5, 0.15); log('policy', 'Agentic harness apps generated from data, deployed inside the perimeter', 'ok'); });
+    after(12.6, function(){ reveal(9, 0.15); log('policy', 'Core systems connected \u00b7 Underwriting', 'ok'); });
+    after(13.0, function(){ reveal(6, 0.1); log('policy', 'Keycloak authentication hands off to the platform; load balancer and personas connected', 'ok'); });
+    after(14.2, function(){ reveal(7, 0.12); log('policy', 'Event store and Kafka queue online', 'ok'); });
+    after(14.9, function(){ reveal(10, 0.15); log('policy', 'Secure AI plane online \u00b7 Mistral (open-weight model)', 'ok'); });
+    after(15.6, function(){ setMsg('Failing over to RED: ingesting data from the bunker'); ingestWave(); });
+  }
+  var replayBtn = $('#replay'), ptBtn = $('#pausetraffic'), staticBtn = $('#staticred');
+  /* a new static view of the RED state: no traffic, annotated boxes */
+  function showStaticRed(){
+    clearPackets(); gPk.setAttribute('display', 'none'); scene = 'static'; redMode = true;
+    rnodes.kaf.subEl.textContent = 'queue drained \u00b7 replayed to live';
+    gPipes.setAttribute('display', 'none'); gNodes.setAttribute('display', 'none'); gKq.setAttribute('display', 'none');
+    nodes = rnodes;
+    gRed.style.transition = 'none'; gRed.style.opacity = '1'; gRed.removeAttribute('display');
+    var b2 = $('#bk2'); b2.style.transition = 'none'; b2.style.opacity = '1'; b2.style.transform = 'translate(0px,0px) scale(1)';
+    svg.classList.remove('replaying'); svg.classList.add('red-env', 'bunker-idle', 'static-view');
+    redTag.removeAttribute('display'); $('#redtxt').textContent = 'RED environment \u00b7 static view';
+    showNotes(); $('#key').hidden = false;
+    staticBtn.hidden = true; restoreBtn.hidden = false; ptBtn.hidden = true;
+    failover.msg = ''; updateStatus();
+    log('policy', 'Static view of the RED environment', 'static');
+  }
+  staticBtn.addEventListener('click', showStaticRed);
+  /* pause (and hide) the dots moving through RED; resume brings them back where they were */
+  function setTrafficPaused(v){
+    setPaused(v);
+    if (v) gPk.setAttribute('display', 'none'); else gPk.removeAttribute('display');
+    ptBtn.textContent = v ? 'Resume traffic' : 'Pause traffic';
+    ptBtn.setAttribute('aria-pressed', v ? 'true' : 'false');
+  }
+  ptBtn.addEventListener('click', function(){ setTrafficPaused(!paused); });
+  function setCasSub(){ rnodes.cas.subEl.textContent = 'Apache Cassandra · ' + rstate.events + ' events'; updateRun(); }
+  function setKafSub(t){ rnodes.kaf.subEl.textContent = t; }
+  function setIagSub(t){ rnodes.iag.subEl.textContent = t; }
+
+  /* ---- return to the original architecture and flood the stored events back in ---- */
+  var oldNodes = null, oldBkG = null, oldTargetsAll = null;
+  function restoreOld(){
+    var els = oldTargetsAll;
+    els.forEach(function(c){
+      c.classList.remove('wipe'); c.removeAttribute('display');
+      c.style.transitionDelay = ''; c.style.transition = 'none'; c.style.opacity = '0';
+    });
+    oldBkG.style.transition = 'none'; oldBkG.style.transform = ''; oldBkG.style.opacity = '0';
+    Object.keys(oldNodes).forEach(function(id){
+      var n = oldNodes[id];
+      n.state = 'alive'; n.t = 0; n.f = 0;
+      n.g.classList.remove('dead');
+      if (n.skull) n.skull.setAttribute('display', 'none');
+      n.glow.setAttribute('opacity', 0);
+    });
+    void svg.getBoundingClientRect();
+    els.forEach(function(c){
+      var cx = 0;
+      try { var b = c.getBBox(); cx = b.x + b.width / 2; } catch (e) {}
+      c.style.transition = 'opacity .8s ease'; c.style.transitionDelay = ((cx / 1240) * 1.2).toFixed(2) + 's';
+      c.style.opacity = '1';
+    });
+    oldBkG.style.transition = 'opacity .8s ease'; oldBkG.style.opacity = '1';
+  }
+  function showKq(N){
+    gKq.removeAttribute('display');
+    gKq.style.transition = 'none'; gKq.style.opacity = '0';
+    void svg.getBoundingClientRect();
+    gKq.style.transition = 'opacity .8s ease'; gKq.style.opacity = '1';
+    kqNode.subEl.textContent = 'replay queue · ' + N + ' events';
+    oldNodes.kq = kqNode;
+  }
+
+  function startReplay(){
+    if (scene !== 'red' || failover.on) return;
+    scene = 'replay';
+    if (paused) setTrafficPaused(false);
+    ptBtn.hidden = true;
+    replayBtn.hidden = true; restoreBtn.hidden = true;
+    failover.on = true; failover.t = 0; failover.steps = [];
+    failover.msg = 'Replay to live: freezing RED writes';
+    svg.classList.add('replaying');
+    updateStatus();
+    log('policy', 'REPLAY · RED writes frozen, draining in-flight requests', 'now');
+    var N = 0, pool = [], pending = 0, arrived = 0, K = 36;
+    function setKq(){ kqNode.subEl.textContent = pending > 0 ? 'replaying · ' + pending + ' in queue' : 'queue drained · 0 pending'; }
+
+    function done(){
+      $('#rescapsub').textContent = (N ? N + ' events replayed' : 'No events to replay') + ' · the original architecture is healthy again';
+      $('#rescap').classList.add('show');
+      pending = 0; setKq();
+      log('policy', 'Restoration point reached · original architecture healthy (' + N + ' events replayed)', 'ok');
+      scene = 'blue'; redMode = false;
+      failover.msg = 'System restored';
+      after(4.5, function(){ $('#rescap').classList.remove('show'); failover.on = false; failover.msg = ''; restoreBtn.hidden = false; staticBtn.hidden = false; updateStatus(); });
+    }
+
+    /* 1. event store hands its events to the Kafka queue (still inside RED) */
+    after(2.5, function(){
+      N = rstate.events;
+      TYPES.forEach(function(t){ for (var i = 0; i < rstate.evTypes[t]; i++) pool.push(t); });
+      shuffle(pool);
+      pending = N;
+      var Kl = Math.min(N, 14), loaded = 0;
+      log('vault', 'Event store hands ' + N + ' events to the Kafka queue', 'queue');
+      flash('cas', 't-vault', 1);
+      for (var k = 0; k < Kl; k++){
+        (function(k){
+          after(k * (1.2 / Kl), function(){
+            var batch = Math.floor(N / Kl) + (k < N % Kl ? 1 : 0);
+            mkPacket([P(1128, 220, 'cas'), P(1128, 316, 'kaf')], 't-' + pool[Math.floor(k * N / Kl)], { speed: 270, onVisit: function(pt){
+              if (pt.id === 'kaf'){ loaded += batch; setKafSub('queue loading · ' + loaded + ' of ' + N); }
+            }});
+          });
+        })(k);
+      }
+      if (!N) setKafSub('queue empty');
+    });
+    /* 2. RED dissolves */
+    after(5.0, function(){
+      failover.msg = 'Replay to live: returning to the original architecture';
+      updateStatus();
+      log('policy', 'Dissolving RED · returning to the original architecture', 'now');
+      gRed.style.transition = 'opacity .9s ease'; gRed.style.opacity = '0'; hideNotes();
+      svg.classList.remove('replaying'); svg.classList.remove('red-env'); svg.classList.remove('bunker-idle');
+      redTag.setAttribute('display', 'none');
+    });
+    /* 3. the original architecture comes back healthy, with the Kafka queue feeding its gateway */
+    after(6.0, function(){
+      gRed.setAttribute('display', 'none');
+      clearPackets();
+      nodes = oldNodes;
+      restoreOld();
+      showKq(N);
+      log('policy', 'Original architecture restored · every component healthy', 'ok');
+    });
+    /* 4. events flood back through the gateway, services and stores */
+    after(8.3, function(){
+      failover.msg = 'Replay to live: replaying events into the original architecture';
+      updateStatus();
+      log('policy', 'Replaying ' + N + ' events into the original architecture', 'go');
+      if (!N){ after(0.6, done); return; }
+      for (var k = 0; k < K; k++){
+        (function(k){
+          after(k * 0.11, function(){
+            var batch = Math.floor(N / K) + (k < N % K ? 1 : 0);
+            var type = pool[N >= K ? Math.floor(k * N / K) : (k % N)];
+            var cls = 't-' + type, s = FLOWS[type].s, sy = SY[s];
+            mkPacket([P(390, 655, 'kq'), P(390, sy, 'gw'), P(570, sy, 's' + s), P(772, sy, 'd' + s)], cls, { speed: 420, onVisit: function(pt){
+              if (pt.id === 'kq'){ pending -= batch; if (pending < 0) pending = 0; setKq(); }
+              if (pt.id === 'd' + s){
+                var n = nodes['d' + s]; n.count += batch; n.subEl.textContent = n.count.toLocaleString('en-US') + ' writes';
+                mkPacket([P(772, sy), P(904, sy), P(904, 275, 'bus'), P(1150, 275, 'ins')], cls, { speed: 400 });
+                arrived++;
+                if (arrived === K) after(0.6, done);
+              }
+            }});
+          });
+        })(k);
+      }
+    });
+  }
+  function failBack(){ window.location.reload(); }
+  disasterBtn.addEventListener('click', startDisaster);
+  restoreBtn.addEventListener('click', failBack);
+  replayBtn.addEventListener('click', startReplay);
+  foBtn.addEventListener('click', startFailover);
+  foBtn.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); startFailover(); } });
+
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    setPaused(true);
+    hint.textContent = 'Motion is paused to match your system setting. Press Play, or send a request, to start.';
+  }
+  var demoHeld = false;
+  if (!paused){ setPaused(true); demoHeld = true; }
+  window.__demo = {
+    enter: function(){ if (demoHeld){ demoHeld = false; setPaused(false); } },
+    leave: function(){ if (!paused){ demoHeld = true; setPaused(true); } }
+  };
+  /* embedded: run while visible on the page, pause when scrolled out of view */
+  if ('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){
+      es.forEach(function(e){ if (e.isIntersecting) window.__demo.enter(); else window.__demo.leave(); });
+    }, { threshold: 0.15 }).observe(stage);
+  } else { window.__demo.enter(); }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
